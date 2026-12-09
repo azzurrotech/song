@@ -14,7 +14,7 @@
 We take the security of song seriously. If you believe you have found a security issue, please report it responsibly:
 
 1. **Preferred:** use GitHub's private vulnerability reporting on <https://github.com/azzurrotech/song> (*Report a vulnerability*). This keeps the issue private until a fix ships.
-2. **Alternative:** email `security@azzurrotech.dev` with a reproduction and, where possible, a suggested mitigation. Please do **not** include real API keys or customer data in reports.
+2. **Alternative:** email `security@azzurro.tech` with a reproduction and, where possible, a suggested mitigation. Please do **not** include real API keys or customer data in reports.
 
 Please do not open a public issue for security vulnerabilities.
 
