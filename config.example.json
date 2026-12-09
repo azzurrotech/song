@@ -1,0 +1,9 @@
+{
+  "listen": ":8080",
+  "root": "./data",
+  "api_key": "REPLACE_WITH_64_HEX_CHARS_FROM_THE_AUTO_GENERATED_CONFIG",
+  "cors_origins": [],
+  "max_upload_bytes": 10485760,
+  "rate_limit": { "rps": 20, "burst": 40 },
+  "methods_allowed": ["GET", "HEAD", "PUT", "DELETE"]
+}

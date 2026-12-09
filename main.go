@@ -1,72 +1,73 @@
-// Package main is the song server-mode entry point. song runs as either a
-// standalone Go webserver (here) or as middleware embedded in another Go
-// server (see pkg/song and examples/middleware).
+// Command song serves static web resources, upserts them over HTTP, renders
+// Go templates, and exposes template tags as reusable components.
 package main
 
 import (
+	"context"
+	_ "embed"
 	"flag"
-	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
-	"azzurrotech/song/pkg/song"
+	"github.com/azzurrotech/song/internal/config"
+	"github.com/azzurrotech/song/internal/server"
 )
 
-// versionString is the value printed by --version.
-const versionString = "2.0.0"
-
-// envOr returns the environment variable value, or def when empty.
-func envOr(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return def
-}
+// openapiSpec is the canonical OpenAPI 3.0 document, served at /openapi.yaml.
+//
+//go:embed openapi.yaml
+var openapiSpec []byte
 
 func main() {
-	port := flag.String("port", envOr("SONG_PORT", "8082"), "HTTP port to listen on")
-	root := flag.String("root", envOr("SONG_ROOT", "./data"), "root directory that holds the silos")
-	version := flag.Bool("version", false, "print version and exit")
-	help := flag.Bool("help", false, "show usage and exit")
+	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
+
+	cfgPath := flag.String("config", "config.json", "path to the song JSON config file")
+	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
-	if *help {
-		fmt.Println(`song — static hosting with server-side template processing and Web Components
-
-Usage: song [options]
-
-Options:
-  --port   <n>    HTTP port to listen on             (default 8082)
-  --root   <dir>  root directory that holds silos    (default ./data)
-  --version       print the version and exit
-  --help          show this help
-
-Routes (a silo is a directory directly under the store root):
-  GET  /{silo}/<path>   serve a static resource; directories serve index.html
-  POST /{silo}/<path>   upsert a static resource (body is the content)
-  GET  /_song/silos     list silos
-  POST /_song/silos     create a silo (body: {"name":"..."})
-  /_song/components.js  baseline Web Components runtime
-  /_song/components     registered Web Component tag definitions
-
-Environment:
-  SONG_PORT   default for --port
-  SONG_ROOT   default for --root`)
-		return
-	}
-	if *version {
-		fmt.Printf("song v%s\n", versionString)
+	if *showVersion {
+		log.Printf("song %s (Azzurro Technology Inc.)", server.Version)
 		return
 	}
 
-	srv, err := song.New(song.Config{Root: *root})
+	cfg, err := config.Load(*cfgPath)
 	if err != nil {
-		log.Fatalf("song: %v", err)
+		log.Fatal(err)
 	}
 
-	addr := ":" + *port
-	fmt.Printf("song v%s listening on %s\n", versionString, addr)
-	fmt.Printf("  store root : %s\n", srv.Store().Root())
-	log.Fatal(http.ListenAndServe(addr, srv.Handler()))
+	srv, err := server.New(cfg, openapiSpec)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	httpServer := &http.Server{
+		Addr:              cfg.Listen,
+		Handler:           srv.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+
+	go func() {
+		log.Printf("song %s listening on %s (root: %s)", server.Version, cfg.Listen, cfg.Root)
+		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("serve: %v", err)
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	<-stop
+	log.Println("shutting down")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := httpServer.Shutdown(ctx); err != nil {
+		log.Printf("graceful shutdown: %v", err)
+	}
+	srv.Shutdown(context.Background())
 }

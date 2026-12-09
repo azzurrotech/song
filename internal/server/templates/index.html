@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>song · dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">song</span>
+    <span class="tagline">static resources · upserts · template components</span>
+    <a class="btn" href="/docs">API docs</a>
+    <button id="refresh" class="btn" type="button">Refresh</button>
+  </header>
+
+  <main class="wrap">
+    <p id="status" role="status"></p>
+
+    <section aria-labelledby="h-upsert">
+      <h2 id="h-upsert">Upsert resource</h2>
+      <form id="upload-form">
+        <input type="file" id="upload-file" required>
+        <button class="btn primary" type="submit">Upload</button>
+        <span class="hint-inline">stored at the file's name, replacing any existing resource</span>
+      </form>
+    </section>
+
+    <section aria-labelledby="h-resources">
+      <h2 id="h-resources">Resources</h2>
+      <div id="resource-grid" class="grid"></div>
+    </section>
+
+    <section aria-labelledby="h-components">
+      <h2 id="h-components">Components</h2>
+      <p class="hint">
+        Reusable template tags. Include any component from any stored HTML file with
+        <code>{{"{{"}}component "name" .{"}"}}</code>.
+      </p>
+      <div id="component-grid" class="grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">song v{{.Version}} · Azzurro Technology Inc.</footer>
+
+  <dialog id="key-dialog" class="dialog">
+    <form method="dialog">
+      <h2>API key</h2>
+      <p class="hint">Mutating operations require the shared API key from <code>config.json</code>.</p>
+      <input id="key-input" type="password" placeholder="64-character hex key" autocomplete="off">
+      <div class="row">
+        <button class="btn ghost" value="cancel" formmethod="dialog" type="submit">Cancel</button>
+        <button class="btn primary" value="save" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>

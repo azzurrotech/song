@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>song · API reference</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">song</span>
+    <a class="btn" href="/">Dashboard</a>
+    <a class="btn" href="/openapi.yaml">openapi.yaml</a>
+  </header>
+
+  <main class="wrap docs">
+    <section>
+      <h2>Overview</h2>
+      <p class="hint">
+        song is a Go (standard-library-only) web server that serves static resources,
+        upserts them over HTTP, and renders stored <code>.html</code> files as Go
+        templates with the reusable <code>{{"{{"}}component "name" .{"}"}}</code> tag.
+      </p>
+      <p class="hint">
+        Mutating endpoints (<code>PUT</code>/<code>DELETE</code>) require the shared key in the
+        <code>X-Song-Key</code> header (see <code>config.json</code> → <code>api_key</code>).
+      </p>
+    </section>
+
+    <section>
+      <h2>Endpoints</h2>
+      <div class="endpoint"><span class="method">GET</span><code>/</code><span class="hint">card-based dashboard (HTML)</span></div>
+      <div class="endpoint"><span class="method">GET</span><code>/{resource}</code><span class="hint">stored resource; <code>.html</code> files render as templates</span></div>
+      <div class="endpoint"><span class="method">GET</span><code>/api/resources</code><span class="hint">list stored resources (JSON)</span></div>
+      <div class="endpoint"><span class="method">PUT</span><code>/api/resources/{path...}</code><span class="hint">create or replace a resource (auth)</span></div>
+      <div class="endpoint"><span class="method">DELETE</span><code>/api/resources/{path...}</code><span class="hint">delete a resource (auth)</span></div>
+      <div class="endpoint"><span class="method">GET</span><code>/api/components</code><span class="hint">list components (JSON)</span></div>
+      <div class="endpoint"><span class="method">GET</span><code>/api/components/{name}</code><span class="hint">raw component template text</span></div>
+      <div class="endpoint"><span class="method">PUT</span><code>/api/components/{name}</code><span class="hint">create or replace a component (auth)</span></div>
+      <div class="endpoint"><span class="method">DELETE</span><code>/api/components/{name}</code><span class="hint">delete a component (auth)</span></div>
+      <div class="endpoint"><span class="method">GET</span><code>/openapi.yaml</code><span class="hint">this API's OpenAPI 3.0 specification</span></div>
+      <div class="endpoint"><span class="method">GET</span><code>/docs</code><span class="hint">this page</span></div>
+      <div class="endpoint"><span class="method">GET</span><code>/healthz</code><span class="hint">liveness probe</span></div>
+    </section>
+
+    <section>
+      <h2>Specification</h2>
+      <pre id="spec"></pre>
+    </section>
+  </main>
+
+  <footer class="footer">song v{{.Version}} · Azzurro Technology Inc.</footer>
+  <script src="/app.js"></script>
+</body>
+</html>

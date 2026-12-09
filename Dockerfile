@@ -1,36 +1,18 @@
-#
-# song — static hosting with server-side template processing and Web Components.
-# Standard library only: no external Go modules are fetched at build time.
-#
-# The container listens on port 8083 by default (--port / SONG_PORT).
-#
-
-FROM golang:1.20-alpine AS build
-
+# syntax=docker/dockerfile:1
+# song — multi-stage, non-root build.
+FROM golang:1.24-alpine AS build
 WORKDIR /src
-
-# No go.sum / external requires: all dependencies are the Go standard library
-# and packages inside this module, so only the source tree is needed.
 COPY go.mod ./
-COPY pkg/ pkg/
-COPY main.go ./
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s" -o /out/song .
 
-RUN go build -trimpath -ldflags="-s -w" -o /out/song-server .
-
-FROM alpine:3.19
-
-RUN adduser -D -H -u 1000 song
-WORKDIR /srv
-
-COPY --from=build /out/song-server /usr/local/bin/song-server
-
-RUN mkdir -p /data && chown song:song /data
-
+FROM alpine:3.21
+RUN addgroup -S song && adduser -S -G song -H song \
+    && mkdir -p /data && chown -R song:song /data
+COPY --from=build /out/song /usr/local/bin/song
 USER song
-
-# Per-silo store root: static files, .templates/ and .song/meta.json.
+WORKDIR /data
+EXPOSE 8080
 VOLUME ["/data"]
-EXPOSE 8083
-
-ENTRYPOINT ["song-server"]
-CMD ["--port=8083", "--root=/data"]
+ENTRYPOINT ["/usr/local/bin/song"]
+CMD ["-config", "/data/config.json"]

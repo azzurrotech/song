@@ -12,3 +12,7 @@
 # Go build/test artifacts
 *.test
 *.out
+
+#Ignore .cache and .config
+.cache/*
+.config/*

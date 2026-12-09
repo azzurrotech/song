@@ -1,0 +1,1 @@
+It enables serving static web resources, upserting them via HTTP, processing Go templates, and exposing HTML template tags as reusable web components accessible across any HTML file. 

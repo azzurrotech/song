@@ -1,76 +1,51 @@
-# song Security
+# Security Policy — song
 
-song is a static-file hosting and template-processing service. This document
-describes what the code actually does today — the security model, the
-guarantees, and the limits. Everything listed here is implemented in
-standard-library Go.
+**song** is a static-resource and template-component web server by Azzurro Technology Inc.
 
-## Threat model
+## Supported versions
 
-song stores web applications in per-tenant silos and serves them over HTTP. It
-assumes:
-
-- The process runs on a host it trusts (filesystem, store root).
-- Clients are untrusted: paths, headers and bodies all arrive hostile.
-
-## What song protects
-
-### 1. Path traversal and silo isolation
-
-Every store path is normalized before touching the filesystem: absolute paths,
-`..` segments, backslashes and raw `.song` metadata segments are rejected
-(`pkg/static`). Reserved silo names (`api`, `admin`, `health`, `song`, `.song`,
-`_song`) can never be addressed as silos, so neither the metadata tree nor a
-host application's conventional routes can be shadowed through the serving path.
-
-### 2. Contextual escaping in server-side rendering
-
-Pages are rendered with `html/template`, whose contextual auto-escaping is
-applied for HTML, attributes, JS, CSS and URLs. Plain strings stored in files
-are never injected as raw markup on re-render. The `json` helper HTML-escapes
-`</script>` so even developer-typed data cannot break out of a `<script>` block.
-Typed strings (`template.HTML`, `template.JS`, …) are available intentionally —
-only use them for content you trust. Text templates are rendered with
-`text/template` and served as `text/plain`, which is not an HTML injection
-vector.
-
-### 3. Bounded request handling
-
-A POST upsert reads at most 64 MiB (`maxUploadBytes`); inline HTML processing
-reads at most 4 MiB (`maxInlineHTML`) before falling back to verbatim streaming.
-A single request therefore cannot consume unbounded memory or disk.
-
-## Configuration checklist
-
-- Run behind TLS (Caddy/nginx) in production; song itself is HTTP-only.
-- Mount the store root (`--root` / `SONG_ROOT`) as private storage, never as
-  public web content outside song.
-- Keep `SONG_ROOT` on a filesystem with appropriate POSIX permissions; song
-  creates silos `0755`-ish on disk (files `0644`, dirs `0755` under the store
-  root).
-- No secret is required: song stores plain files and renders templates.
-
-## Out of scope / honest limits
-
-- **No authentication or authorization.** song has no access control of its own.
-  Any client that can reach it can read every silo and POST to every silo. Put
-  song behind an authenticating reverse proxy, or mount it only on a private
-  network, when its surface must not be public.
-- **No encryption at rest.** File content is stored as plain bytes; protect the
-  store root with host-level access control.
-- **No rate limiting.**
-- **No audit logs.**
-- **No per-user authorization** beyond silo name separation.
-
-These are deliberate simplifications for the current iteration, not
-implemented-but-unwritten claims.
+| Version | Supported |
+|---|---|
+| 0.1.x (latest) | ✅ Yes — security fixes are backported to the latest patch release within 7 days of acknowledgement. |
+| < 0.1 | ❌ No. |
 
 ## Reporting a vulnerability
 
-Contact the maintainers privately via the Azzurro Technology org. Do not open a
-public issue for a live vulnerability. Advisories will be published as they are
-addressed.
+We take the security of song seriously. If you believe you have found a security issue, please report it responsibly:
 
----
+1. **Preferred:** use GitHub's private vulnerability reporting on <https://github.com/azzurrotech/song> (*Report a vulnerability*). This keeps the issue private until a fix ships.
+2. **Alternative:** email `security@azzurrotech.dev` with a reproduction and, where possible, a suggested mitigation. Please do **not** include real API keys or customer data in reports.
 
-*MIT License © Azzurro Technology Inc.*
+Please do not open a public issue for security vulnerabilities.
+
+### What to include
+- Affected version / commit.
+- A minimal reproduction (curl commands or a Go test are ideal).
+- Observed vs. expected behavior.
+
+## Response policy
+
+- **Acknowledgement** within 72 hours of receipt.
+- **Triage decision** (accepted / duplicate / not-a-vulnerability) within 7 days.
+- **Fix + release** as soon as practicable, typically ≤ 14 days for confirmed issues; a coordinated public disclosure follows after the fix is available and users have had a reasonable window to update.
+
+## Built-in security controls
+
+song ships with defense-in-depth defaults, all configurable through the single JSON config file (see README → *Configuration format*):
+
+- **Authentication:** 256-bit auto-generated shared secret (`api_key`), required as the `X-Song-Key` header on all mutating endpoints; compared in constant time; missing vs. wrong keys are indistinguishable to the caller.
+- **Path-traversal defense:** every stored path is validated segment-by-segment (`..`, `.`, empty segments, backslashes rejected) and re-checked against the store root before any filesystem access.
+- **Input size limits:** `max_upload_bytes` caps every upsert (`413` on violation); request bodies are never read beyond the cap.
+- **Rate limiting:** per-client-IP token bucket (`rate_limit.rps`/`burst`) with idle-bucket cleanup; `429` when exhausted.
+- **Method allowlist:** only configured HTTP methods are accepted (`405` otherwise).
+- **Response hardening headers** on every response: strict Content-Security-Policy, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
+- **CORS allowlist:** cross-origin access only for explicitly listed origins (disabled by default).
+- **Template safety:** component names are whitelisted (`[A-Za-z0-9][A-Za-z0-9._-]*`), component nesting is depth-capped to break cycles, and template parse/execute errors return `400` without leaking internals.
+- **Config hygiene:** config file mode `0600`, unknown fields rejected, all values validated on load; the server fails fast rather than running misconfigured.
+- **Server hardening:** read/write/idle timeouts, graceful shutdown, and (in the provided Dockerfile / systemd unit) non-root execution plus OS-level sandboxing (`ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges`).
+
+### Known limitations
+
+- song is intended to run behind a TLS-terminating reverse proxy in production; it does not terminate TLS itself. Enable HSTS at the proxy.
+- The dashboard stores the API key in browser `localStorage` for convenience; on shared machines prefer using the API directly.
+- Stored `.html` templates execute Go template code from the store; treat write access (the API key) as trusted content-management access, and keep the API key secret.

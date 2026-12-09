@@ -1,0 +1,197 @@
+openapi: 3.0.3
+info:
+  title: song API
+  description: |
+    song is a minimal web server written in Go using only the standard library.
+    It serves static web resources, allows upserting and deleting them over HTTP,
+    renders stored `.html` files as Go templates, and exposes template tags as
+    reusable components that any stored HTML file can include:
+
+        {{component "name" .}}
+
+    Components live in the store under `components/<name>.html`.
+  version: 0.1.0
+  contact:
+    name: Azzurro Technology Inc.
+    url: https://github.com/azzurrotech/song
+servers:
+  - url: /
+tags:
+  - name: dashboard
+    description: Built-in pages
+  - name: resources
+    description: Stored static resources and templates
+  - name: components
+    description: Reusable template components
+  - name: meta
+    description: Service metadata
+paths:
+  /:
+    get:
+      tags: [dashboard]
+      summary: Dashboard (HTML)
+      description: Card-based dashboard listing stored resources and components.
+      responses:
+        "200":
+          description: HTML dashboard
+          content:
+            text/html:
+              schema: { type: string }
+  /{resource}:
+    get:
+      tags: [resources]
+      summary: Serve a stored resource
+      description: |
+        Serves any stored resource. Paths ending in `.html` are rendered as Go
+        templates with the `component` function available; all other files are
+        served as static content with range support.
+      parameters:
+        - name: resource
+          in: path
+          required: true
+          description: Resource path, e.g. pages/index.html or assets/app.js
+          schema: { type: string }
+      responses:
+        "200": { description: The resource content }
+        "404": { description: Not found }
+  /api/resources:
+    get:
+      tags: [resources]
+      summary: List resources
+      responses:
+        "200":
+          description: JSON array of stored resources
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Resource" }
+  /api/resources/{path}:
+    put:
+      tags: [resources]
+      summary: Upsert a resource
+      description: Creates or replaces the resource at `path` (multi-segment). Requires the shared API key.
+      security: [{ apiKey: [] }]
+      parameters:
+        - name: path
+          in: path
+          required: true
+          description: Multi-segment resource path, e.g. pages/hello.html
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200": { description: Resource replaced }
+        "201": { description: Resource created }
+        "400": { description: Invalid path }
+        "401": { description: Missing or invalid X-Song-Key header }
+        "413": { description: Payload exceeds max_upload_bytes }
+    delete:
+      tags: [resources]
+      summary: Delete a resource
+      security: [{ apiKey: [] }]
+      parameters:
+        - name: path
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+        "401": { description: Missing or invalid X-Song-Key header }
+  /api/components:
+    get:
+      tags: [components]
+      summary: List components
+      responses:
+        "200":
+          description: JSON array of components
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Component" }
+  /api/components/{name}:
+    get:
+      tags: [components]
+      summary: Read a component template
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Raw template text (text/plain) }
+        "404": { description: Not found }
+    put:
+      tags: [components]
+      summary: Upsert a component template
+      security: [{ apiKey: [] }]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: { type: string }
+      responses:
+        "200": { description: Replaced }
+        "201": { description: Created }
+        "400": { description: Invalid name }
+        "401": { description: Missing or invalid X-Song-Key header }
+    delete:
+      tags: [components]
+      summary: Delete a component template
+      security: [{ apiKey: [] }]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+  /openapi.yaml:
+    get:
+      tags: [meta]
+      summary: This document
+      responses:
+        "200": { description: The OpenAPI 3.0 specification (YAML) }
+  /docs:
+    get:
+      tags: [meta]
+      summary: Human-readable API reference
+      responses:
+        "200": { description: HTML reference page }
+  /healthz:
+    get:
+      tags: [meta]
+      summary: Liveness probe
+      responses:
+        "200": { description: ok }
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-Song-Key
+      description: Shared 256-bit hex key from config.json (api_key field).
+  schemas:
+    Resource:
+      type: object
+      properties:
+        path: { type: string, example: pages/hello.html }
+        size: { type: integer, format: int64 }
+        mod_time: { type: string, format: date-time }
+    Component:
+      type: object
+      properties:
+        name: { type: string, example: card }
+        size: { type: integer, format: int64 }
+        mod_time: { type: string, format: date-time }

@@ -1,0 +1,23 @@
+[Unit]
+Description=song — static resource & template component server
+Documentation=https://github.com/azzurrotech/song
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=song
+Group=song
+WorkingDirectory=/opt/song
+ExecStart=/usr/local/bin/song -config /etc/song/config.json
+Restart=on-failure
+RestartSec=2
+# hardening (works on both Arch and Ubuntu systemd)
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/song/data
+
+[Install]
+WantedBy=multi-user.target
